@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>人脸活体检测</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #000;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            position: fixed;
+        }
+
+        .container {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* 摄像头全屏 */
+        .camera-wrapper {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #000;
+            z-index: 1;
+        }
+
+        #video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+
+        #canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+
+        /* 顶部状态栏 */
+        .status-panel {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            background: linear-gradient(to bottom, rgba(0, 0, 0, 0.7), transparent);
+            padding: 20px 15px 40px;
+            z-index: 10;
+        }
+
+        .status-panel h3 {
+            display: none;
+        }
+
+        .status-list {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .status-item {
+            display: none;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 12px 24px;
+            border-radius: 30px;
+            background: rgba(255, 255, 255, 0.15);
+            backdrop-filter: blur(10px);
+            color: white;
+            font-size: 16px;
+            font-weight: 500;
+            transition: all 0.3s;
+            min-width: 200px;
+        }
+
+        .status-item.visible {
+            display: flex;
+        }
+
+        .status-item.current {
+            background: rgba(255, 193, 7, 0.9);
+            color: #000;
+            animation: pulse 1.5s infinite;
+            box-shadow: 0 4px 20px rgba(255, 193, 7, 0.5);
+            font-size: 18px;
+        }
+
+        .status-item.completed {
+            background: rgba(40, 167, 69, 0.9);
+            color: white;
+            box-shadow: 0 4px 20px rgba(40, 167, 69, 0.3);
+            /* 完成后隐藏，不再显示 */
+            display: none !important;
+        }
+
+        @keyframes pulse {
+
+            0%,
+            100% {
+                transform: scale(1);
+            }
+
+            50% {
+                transform: scale(1.05);
+            }
+        }
+
+        /* 底部按钮区域 */
+        .btn-group {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            padding: 30px 20px;
+            padding-bottom: max(30px, env(safe-area-inset-bottom));
+            background: linear-gradient(to top, rgba(0, 0, 0, 0.7), transparent);
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            z-index: 10;
+        }
+
+        .btn {
+            padding: 16px 40px;
+            border: none;
+            border-radius: 30px;
+            font-size: 18px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            min-width: 140px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:active {
+            transform: scale(0.95);
+        }
+
+        .btn-primary:disabled {
+            background: rgba(255, 255, 255, 0.3);
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.2);
+            backdrop-filter: blur(10px);
+            color: white;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+        }
+
+        .btn-secondary:active {
+            transform: scale(0.95);
+        }
+
+        /* 结果面板（全屏覆盖） */
+        .result-panel {
+            display: none;
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.95);
+            z-index: 100;
+            padding: 40px 20px;
+            overflow-y: auto;
+            text-align: center;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .result-panel.show {
+            display: flex;
+        }
+
+        .result-panel img {
+            max-width: 90%;
+            max-height: 50vh;
+            border-radius: 12px;
+            box-shadow: 0 8px 30px rgba(255, 255, 255, 0.2);
+            margin-bottom: 20px;
+        }
+
+        .result-panel h3 {
+            color: #4caf50;
+            font-size: 24px;
+            margin-bottom: 20px;
+        }
+
+        /* 安全区域适配 */
+        @supports (padding: env(safe-area-inset-top)) {
+            .status-panel {
+                padding-top: calc(20px + env(safe-area-inset-top));
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <!-- 摄像头全屏 -->
+        <div class="camera-wrapper">
+            <video id="video" autoplay muted playsinline></video>
+            <canvas id="canvas"></canvas>
+        </div>
+
+        <!-- 顶部状态提示 -->
+        <div class="status-panel">
+            <h3>📋 检测进度</h3>
+            <ul class="status-list">
+                <li id="faceDetected" class="status-item visible">🔍 检测人脸</li>
+                <li id="blink" class="status-item">👁️ 眨眼</li>
+                <li id="openMouth" class="status-item">👄 张嘴</li>
+                <li id="turnLeft" class="status-item">👈 左转头</li>
+                <li id="turnRight" class="status-item">👉 右转头</li>
+                <li id="nod" class="status-item">🙌 点头</li>
+            </ul>
+        </div>
+
+        <!-- 底部按钮（仅失败时显示） -->
+        <div class="btn-group" style="display: none;" id="btnGroup">
+            <button id="retryBtn" class="btn btn-secondary">重新检测</button>
+        </div>
+
+        <!-- 结果面板（全屏覆盖） -->
+        <div id="resultContainer" class="result-panel">
+            <h3>✅ 活体检测通过</h3>
+            <img id="capturedImage" alt="采集照片">
+        </div>
+    </div>
+
+    <script type="module">
+        import { createLivenessDetector } from 'face-liveness-detection';
+        import { createBridge } from '../js_sdk/bridge.js';
+
+        // 创建通信桥接
+        const bridge = createBridge();
+        console.log('[Detector] 当前平台:', bridge.platform);
+        console.log('[Detector] 是否在 WebView:', bridge.isInWebView());
+
+        // 获取 URL 参数
+        const urlParams = new URLSearchParams(window.location.search);
+        const configParams = {
+            actions: JSON.parse(urlParams.get('actions') || '["blink","openMouth","turnLeft","turnRight","nod"]'),
+            actionOrder: urlParams.get('actionOrder') || 'random',
+            enableVoice: urlParams.get('enableVoice') === 'true',
+            circleRatio: parseFloat(urlParams.get('circleRatio') || '0.6'),
+            debug: urlParams.get('debug') === 'true'
+        };
+
+        console.log('[Detector] 配置参数:', configParams);
+
+        // DOM 元素
+        const video = document.getElementById('video');
+        const canvas = document.getElementById('canvas');
+        const btnGroup = document.getElementById('btnGroup');
+        const retryBtn = document.getElementById('retryBtn');
+        const resultContainer = document.getElementById('resultContainer');
+        const capturedImage = document.getElementById('capturedImage');
+
+        // 状态元素
+        const statusElements = {
+            faceDetected: document.getElementById('faceDetected'),
+            blink: document.getElementById('blink'),
+            openMouth: document.getElementById('openMouth'),
+            turnLeft: document.getElementById('turnLeft'),
+            turnRight: document.getElementById('turnRight'),
+            nod: document.getElementById('nod')
+        };
+
+        let detector = null;
+
+        // 设置 Canvas 尺寸（使用屏幕尺寸，让過罩罩占满全屏）
+        function setupCanvasSize() {
+            // 使用屏幕尺寸
+            const screenWidth = window.innerWidth;
+            const screenHeight = window.innerHeight;
+
+            console.log('[Canvas] 屏幕尺寸:', screenWidth, 'x', screenHeight);
+            console.log('[Canvas] devicePixelRatio:', window.devicePixelRatio);
+
+            // 设置 canvas 的内部分辨率为屏幕尺寸
+            canvas.width = screenWidth;
+            canvas.height = screenHeight;
+
+            console.log('[Canvas] 设置 Canvas 尺寸:', canvas.width, 'x', canvas.height);
+            console.log('[Canvas] circleRatio:', configParams.circleRatio);
+            console.log('[Canvas] 圆形直径:', screenWidth * configParams.circleRatio, 'px');
+            console.log('[Canvas] 圆形半径:', (screenWidth * configParams.circleRatio) / 2, 'px');
+        }
+
+        // 开始检测
+        async function startDetection() {
+            console.log('[Detector] 自动开始检测...');
+
+            try {
+                // 发送检测开始消息
+                bridge.postMessage('detection-start', { timestamp: Date.now() });
+
+                // 创建检测器
+                detector = createLivenessDetector({
+                    videoElement: video,
+                    canvasElement: canvas,
+                    statusElements: statusElements,
+                    captureBtn: null, // 不需要按钮
+                    resultContainer: resultContainer,
+                    capturedImage: capturedImage,
+                    config: {
+                        actions: configParams.actions,
+                        actionOrder: configParams.actionOrder,
+                        voice: { enabled: configParams.enableVoice },
+                        faceArea: {
+                            enabled: true,
+                            circleRatio: configParams.circleRatio
+                        },
+                        debug: configParams.debug
+                    },
+                    onComplete: handleComplete,
+                    onActionComplete: handleActionComplete,
+                    onError: handleError
+                });
+
+                // 开始检测（内部会启动摄像头）
+                await detector.start();
+
+                console.log('[Detector] 检测器启动成功');
+            } catch (error) {
+                console.error('[Detector] 启动失败:', error);
+                handleError(error);
+            }
+        }
+
+        // 检测完成
+        function handleComplete(base64Image) {
+            console.log('[Detector] 检测完成，Base64 长度:', base64Image.length);
+
+            // 发送完成消息到父页面
+            bridge.postMessage('detection-complete', {
+                image: base64Image,
+                timestamp: Date.now()
+            });
+
+            // 小程序环境需要立即返回
+            if (bridge.platform === 'mp-weixin' || bridge.platform === 'mp-alipay') {
+                setTimeout(() => {
+                    bridge.close();
+                }, 1500);
+            }
+        }
+
+        // 单个动作完成
+        function handleActionComplete(action, current, total) {
+            console.log(`[Detector] 完成动作: ${action} (${current}/${total})`);
+
+            bridge.postMessage('action-complete', {
+                action,
+                current,
+                total
+            });
+        }
+
+        // 检测错误
+        function handleError(error) {
+            console.error('[Detector] 检测错误:', error);
+
+            // 显示重试按钮
+            btnGroup.style.display = 'flex';
+
+            // 发送错误消息
+            bridge.postMessage('detection-error', {
+                message: error.message || '检测失败',
+                timestamp: Date.now()
+            });
+
+            // 显示错误提示
+            bridge.showToast(error.message || '检测失败，请重试');
+        }
+
+        // 重新检测
+        function retryDetection() {
+            window.location.reload();
+        }
+
+        // 初始化
+        function init() {
+            retryBtn.addEventListener('click', retryDetection);
+
+            // 立即设置 Canvas 尺寸（使用屏幕尺寸）
+            setupCanvasSize();
+
+            // 监听来自父页面的消息
+            bridge.onMessage((data) => {
+                console.log('[Detector] 收到父页面消息:', data);
+
+                if (data.type === 'stop') {
+                    if (detector) {
+                        detector.stop();
+                    }
+                } else if (data.type === 'reset') {
+                    retryDetection();
+                }
+            });
+
+            // 页面加载完成后自动开始检测
+            console.log('[Detector] 页面加载完成，准备自动开始检测...');
+            setTimeout(() => {
+                startDetection();
+            }, 500); // 延迟 500ms 确保页面渲染完成
+        }
+
+        init();
+    </script>
+</body>
+
+</html>

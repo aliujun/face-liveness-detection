@@ -355,6 +355,7 @@ export class LivenessDetector {
 
         const centerX = this.canvas.width / 2;
         const centerY = this.canvas.height / 2;
+        // circleRatio 是直径占屏幕宽度的比例，所以半径 = (宽度 * circleRatio) / 2
         const radius = (this.canvas.width * config.faceArea.circleRatio) / 2;
 
         // 动态变换颜色

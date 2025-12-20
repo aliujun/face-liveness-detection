@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>权限检查 - 人脸活体检测</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            padding: 40px 30px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            max-width: 500px;
+            width: 100%;
+            text-align: center;
+        }
+
+        .icon {
+            font-size: 64px;
+            margin-bottom: 20px;
+        }
+
+        h1 {
+            font-size: 24px;
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        .desc {
+            font-size: 14px;
+            color: #666;
+            line-height: 1.6;
+            margin-bottom: 30px;
+        }
+
+        .check-list {
+            list-style: none;
+            text-align: left;
+            margin-bottom: 30px;
+        }
+
+        .check-item {
+            display: flex;
+            align-items: center;
+            padding: 12px;
+            margin-bottom: 10px;
+            border-radius: 8px;
+            background: #f8f9fa;
+            transition: all 0.3s;
+        }
+
+        .check-item.checking {
+            background: #fff3cd;
+        }
+
+        .check-item.success {
+            background: #d4edda;
+        }
+
+        .check-item.error {
+            background: #f8d7da;
+        }
+
+        .check-item-icon {
+            width: 24px;
+            height: 24px;
+            margin-right: 12px;
+            font-size: 18px;
+        }
+
+        .check-item-text {
+            flex: 1;
+            font-size: 14px;
+            color: #333;
+        }
+
+        .btn {
+            width: 100%;
+            padding: 14px;
+            border: none;
+            border-radius: 25px;
+            font-size: 16px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s;
+            margin-bottom: 10px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-primary:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .btn-secondary {
+            background: #6c757d;
+            color: white;
+        }
+
+        .error-message {
+            display: none;
+            padding: 12px;
+            margin-top: 20px;
+            border-radius: 8px;
+            background: #f8d7da;
+            color: #721c24;
+            font-size: 14px;
+            text-align: left;
+        }
+
+        .error-message.show {
+            display: block;
+        }
+
+        .loading {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            border: 2px solid #667eea;
+            border-top-color: transparent;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <div class="icon" id="mainIcon">🔐</div>
+        <h1>人脸活体检测准备</h1>
+        <p class="desc">正在检查您的设备环境和权限...</p>
+
+        <ul class="check-list">
+            <li class="check-item" id="checkBrowser">
+                <span class="check-item-icon">⏳</span>
+                <span class="check-item-text">浏览器环境检测</span>
+            </li>
+            <li class="check-item" id="checkWebAssembly">
+                <span class="check-item-icon">⏳</span>
+                <span class="check-item-text">WebAssembly 支持</span>
+            </li>
+            <li class="check-item" id="checkCanvas">
+                <span class="check-item-icon">⏳</span>
+                <span class="check-item-text">Canvas 2D 支持</span>
+            </li>
+            <li class="check-item" id="checkHTTPS">
+                <span class="check-item-icon">⏳</span>
+                <span class="check-item-text">HTTPS 安全连接</span>
+            </li>
+            <li class="check-item" id="checkCamera">
+                <span class="check-item-icon">⏳</span>
+                <span class="check-item-text">摄像头权限</span>
+            </li>
+        </ul>
+
+        <button class="btn btn-primary" id="startBtn" disabled>
+            <span class="loading"></span> 检查中...
+        </button>
+        <button class="btn btn-secondary" id="retryBtn" style="display:none;">重新检查</button>
+
+        <div class="error-message" id="errorMessage"></div>
+    </div>
+
+    <script type="module">
+        import { checkSupport, checkCameraPermission } from 'face-liveness-detection';
+
+        // 获取 URL 参数
+        const urlParams = new URLSearchParams(window.location.search);
+        const returnUrl = urlParams.get('returnUrl') || '../detector/detector.html';
+
+        // 检查项状态
+        const checkItems = {
+            browser: { el: document.getElementById('checkBrowser'), status: 'pending' },
+            webassembly: { el: document.getElementById('checkWebAssembly'), status: 'pending' },
+            canvas: { el: document.getElementById('checkCanvas'), status: 'pending' },
+            https: { el: document.getElementById('checkHTTPS'), status: 'pending' },
+            camera: { el: document.getElementById('checkCamera'), status: 'pending' }
+        };
+
+        const mainIcon = document.getElementById('mainIcon');
+        const startBtn = document.getElementById('startBtn');
+        const retryBtn = document.getElementById('retryBtn');
+        const errorMessage = document.getElementById('errorMessage');
+
+        // 更新检查项状态
+        function updateCheckItem(key, status, message = '') {
+            const item = checkItems[key];
+            if (!item) return;
+
+            item.status = status;
+            item.el.classList.remove('checking', 'success', 'error');
+
+            const icon = item.el.querySelector('.check-item-icon');
+            if (status === 'checking') {
+                item.el.classList.add('checking');
+                icon.textContent = '⏳';
+            } else if (status === 'success') {
+                item.el.classList.add('success');
+                icon.textContent = '✅';
+            } else if (status === 'error') {
+                item.el.classList.add('error');
+                icon.textContent = '❌';
+                if (message) {
+                    item.el.querySelector('.check-item-text').textContent += ` (${message})`;
+                }
+            }
+        }
+
+        // 显示错误信息
+        function showError(message) {
+            errorMessage.textContent = message;
+            errorMessage.classList.add('show');
+        }
+
+        // 开始检查
+        async function startCheck() {
+            console.log('[权限检查] 开始检查环境...');
+
+            // 1. 浏览器环境检测
+            updateCheckItem('browser', 'checking');
+            await sleep(300);
+            updateCheckItem('browser', 'success');
+
+            // 2. 检查环境支持
+            const support = checkSupport();
+            console.log('[权限检查] 环境支持检查结果:', support);
+
+            // WebAssembly
+            updateCheckItem('webassembly', 'checking');
+            await sleep(300);
+            if (typeof WebAssembly !== 'undefined') {
+                updateCheckItem('webassembly', 'success');
+            } else {
+                updateCheckItem('webassembly', 'error', '不支持');
+                showError('您的浏览器不支持 WebAssembly，无法使用人脸检测功能');
+                showRetryButton();
+                return;
+            }
+
+            // Canvas
+            updateCheckItem('canvas', 'checking');
+            await sleep(300);
+            const canvas = document.createElement('canvas');
+            if (canvas.getContext('2d')) {
+                updateCheckItem('canvas', 'success');
+            } else {
+                updateCheckItem('canvas', 'error', '不支持');
+                showError('您的浏览器不支持 Canvas 2D，无法使用人脸检测功能');
+                showRetryButton();
+                return;
+            }
+
+            // HTTPS
+            updateCheckItem('https', 'checking');
+            await sleep(300);
+            const isSecure = location.protocol === 'https:' ||
+                location.hostname === 'localhost' ||
+                location.hostname === '127.0.0.1';
+            if (isSecure) {
+                updateCheckItem('https', 'success');
+            } else {
+                updateCheckItem('https', 'error', '需要 HTTPS');
+                showError('为了保护您的隐私，请使用 HTTPS 访问此页面');
+                showRetryButton();
+                return;
+            }
+
+            // 3. 摄像头权限
+            updateCheckItem('camera', 'checking');
+            await sleep(300);
+
+            try {
+                const permission = await checkCameraPermission();
+                console.log('[权限检查] 摄像头权限检查结果:', permission);
+
+                if (permission.granted) {
+                    updateCheckItem('camera', 'success');
+                    showSuccessAndNavigate();
+                } else {
+                    updateCheckItem('camera', 'error', permission.message || '权限被拒绝');
+                    showError(permission.message || '摄像头权限被拒绝，请在浏览器设置中允许访问摄像头');
+                    showRetryButton();
+                }
+            } catch (error) {
+                console.error('[权限检查] 摄像头权限检查失败:', error);
+                updateCheckItem('camera', 'error', error.message);
+                showError('摄像头权限检查失败: ' + error.message);
+                showRetryButton();
+            }
+        }
+
+        // 显示成功并跳转
+        function showSuccessAndNavigate() {
+            mainIcon.textContent = '✅';
+            startBtn.disabled = false;
+            startBtn.innerHTML = '✓ 准备完成，开始检测';
+            startBtn.onclick = () => {
+                // 跳转到检测页面
+                const detectorUrl = new URL(returnUrl, window.location.href);
+                // 传递配置参数
+                const config = {
+                    actions: urlParams.get('actions') || '["blink","openMouth","turnLeft","turnRight","nod"]',
+                    enableVoice: urlParams.get('enableVoice') || 'true',
+                    actionOrder: urlParams.get('actionOrder') || 'random'
+                };
+                Object.keys(config).forEach(key => {
+                    detectorUrl.searchParams.set(key, config[key]);
+                });
+
+                window.location.href = detectorUrl.toString();
+            };
+        }
+
+        // 显示重试按钮
+        function showRetryButton() {
+            mainIcon.textContent = '❌';
+            startBtn.style.display = 'none';
+            retryBtn.style.display = 'block';
+        }
+
+        // 工具函数：延迟
+        function sleep(ms) {
+            return new Promise(resolve => setTimeout(resolve, ms));
+        }
+
+        // 重试
+        retryBtn.onclick = () => {
+            window.location.reload();
+        };
+
+        // 页面加载后自动开始检查
+        window.addEventListener('DOMContentLoaded', () => {
+            setTimeout(startCheck, 500);
+        });
+    </script>
+</body>
+
+</html>

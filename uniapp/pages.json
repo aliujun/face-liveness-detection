@@ -1,0 +1,44 @@
+{
+    "pages": [ //pages数组中第一项表示应用启动页，参考：https://uniapp.dcloud.io/collocation/pages
+        {
+            "path": "pages/index/index",
+            "style": {
+                "navigationBarTitleText": "uni-app"
+            }
+        },
+        {
+            "path": "pages/index/example",
+            "style": {
+                "navigationBarTitleText": "人脸活体检测示例"
+            }
+        }
+    ],
+    "subPackages": [
+        {
+            "root": "uni_modules/face-liveness-detection",
+            "pages": [
+                {
+                    "path": "pages/detector/detector",
+                    "style": {
+                        "navigationBarTitleText": "人脸检测",
+                        "navigationStyle": "custom"
+                    }
+                },
+                {
+                    "path": "pages/permission/permission",
+                    "style": {
+                        "navigationBarTitleText": "权限检查",
+                        "navigationStyle": "custom"
+                    }
+                }
+            ]
+        }
+    ],
+    "globalStyle": {
+        "navigationBarTextStyle": "black",
+        "navigationBarTitleText": "uni-app",
+        "navigationBarBackgroundColor": "#F8F8F8",
+        "backgroundColor": "#F8F8F8"
+    },
+    "uniIdRouter": {}
+}

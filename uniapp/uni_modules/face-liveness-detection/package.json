@@ -1,0 +1,91 @@
+{
+    "id": "face-liveness-detection",
+    "displayName": "人脸活体检测组件",
+    "version": "1.0.0",
+    "description": "基于 MediaPipe 的人脸活体检测组件，支持小程序/H5/App 多端",
+    "keywords": [
+        "人脸识别",
+        "活体检测",
+        "face-detection",
+        "liveness",
+        "mediapipe"
+    ],
+    "repository": "https://github.com/aliujun/face-liveness-detection",
+    "engines": {
+        "HBuilderX": "^3.0.0"
+    },
+    "dcloudext": {
+        "category": [
+            "前端组件",
+            "通用组件"
+        ],
+        "sale": {
+            "regular": {
+                "price": "0.00"
+            },
+            "sourcecode": {
+                "price": "0.00"
+            }
+        },
+        "contact": {
+            "qq": ""
+        },
+        "declaration": {
+            "ads": "无",
+            "data": "无",
+            "permissions": "摄像头权限"
+        },
+        "npmurl": "https://www.npmjs.com/package/face-liveness-detection"
+    },
+    "uni_modules": {
+        "dependencies": [],
+        "encrypt": [],
+        "platforms": {
+            "cloud": {
+                "tcb": "n",
+                "aliyun": "n"
+            },
+            "client": {
+                "App": {
+                    "app-vue": "y",
+                    "app-nvue": "n"
+                },
+                "H5-mobile": {
+                    "Safari": "y",
+                    "Android Browser": "y",
+                    "微信浏览器(Android)": "y",
+                    "QQ浏览器(Android)": "y"
+                },
+                "H5-pc": {
+                    "Chrome": "y",
+                    "IE": "n",
+                    "Edge": "y",
+                    "Firefox": "y",
+                    "Safari": "y"
+                },
+                "小程序": {
+                    "微信": "y",
+                    "阿里": "y",
+                    "百度": "y",
+                    "字节跳动": "y",
+                    "QQ": "y",
+                    "钉钉": "y",
+                    "快手": "y",
+                    "飞书": "y",
+                    "京东": "y"
+                },
+                "快应用": {
+                    "华为": "n",
+                    "联盟": "n"
+                },
+                "Vue": {
+                    "vue2": "y",
+                    "vue3": "y"
+                }
+            }
+        }
+    },
+    "dependencies": {
+        "face-liveness-detection": "^1.1.0"
+    }
+}
